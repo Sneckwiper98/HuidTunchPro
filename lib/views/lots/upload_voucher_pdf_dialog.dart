@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/parsers/delivery_voucher_parser.dart';
+import '../../models/lot_model.dart';
 import '../../models/lot_item_model.dart';
 import '../../repositories/providers.dart';
 import '../print/label_preview_screen.dart';
@@ -21,6 +22,7 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
   bool _showManualInput = false;
   String? _errorMessage;
   DeliveryVoucherParsedData? _parsedData;
+  Lot? _existingLot;
   final TextEditingController _manualTextController = TextEditingController();
 
   @override
@@ -29,7 +31,7 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
     super.dispose();
   }
 
-  void _parseManualText() {
+  Future<void> _parseManualText() async {
     final text = _manualTextController.text.trim();
     if (text.isEmpty) {
       setState(() => _errorMessage = 'Please enter or paste voucher text to parse.');
@@ -46,8 +48,10 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
       if (data.items.isEmpty) {
         throw Exception('Could not find accepted items in the pasted text.');
       }
+      final existingLot = await ref.read(lotRepoProvider).getLotByNumber(data.deliveryVoucherNo);
       setState(() {
         _parsedData = data;
+        _existingLot = existingLot;
         _isParsing = false;
         _showManualInput = false;
       });
@@ -94,8 +98,10 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
         );
       }
 
+      final existingLot = await ref.read(lotRepoProvider).getLotByNumber(data.deliveryVoucherNo);
       setState(() {
         _parsedData = data;
+        _existingLot = existingLot;
         _isParsing = false;
       });
     } catch (e) {
@@ -138,14 +144,30 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
         ref.invalidate(customersListProvider);
       }
 
-      // 2. Create Lot Voucher
-      final lot = await lotRepo.createLot(
-        lotNumber: data.deliveryVoucherNo,
-        customerId: customerId,
-        metalType: data.materialCategory,
-        declaredPurity: data.materialCategory == 'GOLD' ? '22K (916)' : 'Silver 925',
-        remarks: 'Auto-imported from BIS Delivery Voucher (${data.dateTimeVoucher})',
-      );
+      // 2. Create or Update Lot Voucher (Gracefully handles existing voucher without crashing)
+      final existingLot = await lotRepo.getLotByNumber(data.deliveryVoucherNo);
+      final bool wasExisting = existingLot != null;
+      final Lot lot;
+
+      if (wasExisting) {
+        lot = await lotRepo.updateLotDetails(
+          id: existingLot.id,
+          customerId: customerId,
+          metalType: data.materialCategory,
+          declaredPurity: data.materialCategory == 'GOLD' ? '22K (916)' : 'Silver 925',
+          remarks: 'Auto-imported from BIS Delivery Voucher (${data.dateTimeVoucher})',
+        );
+        // Clear previous items so fresh items with pure Item names are saved
+        await itemRepo.deleteItemsByLotId(lot.id);
+      } else {
+        lot = await lotRepo.createLot(
+          lotNumber: data.deliveryVoucherNo,
+          customerId: customerId,
+          metalType: data.materialCategory,
+          declaredPurity: data.materialCategory == 'GOLD' ? '22K (916)' : 'Silver 925',
+          remarks: 'Auto-imported from BIS Delivery Voucher (${data.dateTimeVoucher})',
+        );
+      }
 
       // 3. Insert All Accepted Items (Item name saved cleanly without Tag ID)
       final createdItems = <LotItem>[];
@@ -181,7 +203,11 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Voucher ${data.deliveryVoucherNo} imported with ${data.items.length} items!'),
+              content: Text(
+                wasExisting
+                    ? 'Voucher ${data.deliveryVoucherNo} updated with ${data.items.length} items!'
+                    : 'Voucher ${data.deliveryVoucherNo} imported with ${data.items.length} items!',
+              ),
               backgroundColor: Colors.green,
             ),
           );
@@ -499,6 +525,30 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
               ),
               const SizedBox(height: 8),
 
+              if (_existingLot != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.amber.shade300),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, size: 18, color: Colors.amber.shade900),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Note: Voucher #${_parsedData!.deliveryVoucherNo} is already registered. Saving will update the lot and refresh its ${_parsedData!.items.length} items with clean Item names.',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.amber.shade900),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+
               // Parsed Table View
               Expanded(
                 child: Container(
@@ -587,7 +637,7 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
                   const SizedBox(width: 12),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.save_alt),
-                    label: const Text('Save Inward Lot Only'),
+                    label: Text(_existingLot != null ? 'Update Inward Lot' : 'Save Inward Lot Only'),
                     onPressed: _isImporting ? null : () => _executeImport(directPrint: false),
                   ),
                   const SizedBox(width: 12),
@@ -595,7 +645,10 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
                     icon: _isImporting
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                         : const Icon(Icons.print),
-                    label: const Text('Create Lot & Print Labels Directly', style: TextStyle(fontWeight: FontWeight.bold)),
+                    label: Text(
+                      _existingLot != null ? 'Update Lot & Print Labels Directly' : 'Create Lot & Print Labels Directly',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.green.shade700,
                       foregroundColor: Colors.white,

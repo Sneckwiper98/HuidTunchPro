@@ -112,6 +112,13 @@ class LocalLotItemRepository {
     await _recalculateLotStats(lotId);
   }
 
+  /// Deletes all items belonging to a lot (used when re-importing/refreshing a voucher)
+  Future<void> deleteItemsByLotId(String lotId) async {
+    final db = await LocalDatabase.database;
+    await db.delete('lot_items', where: 'lot_id = ?', whereArgs: [lotId]);
+    await _recalculateLotStats(lotId);
+  }
+
   Future<void> _recalculateLotStats(String lotId) async {
     final db = await LocalDatabase.database;
     final stats = await db.rawQuery('''
