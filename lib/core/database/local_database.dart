@@ -8,12 +8,12 @@ class LocalDatabase {
   static Database? _database;
 
   static Future<Database> get database async {
-    if (_database != null) {
-      await ensureBillingTables(_database!);
+    if (_database != null && _database!.isOpen) {
+      await _ensureAllTables(_database!);
       return _database!;
     }
     _database = await _initDatabase();
-    await ensureBillingTables(_database!);
+    await _ensureAllTables(_database!);
     return _database!;
   }
 
@@ -42,21 +42,24 @@ class LocalDatabase {
 
     return await openDatabase(
       dbPath,
-      version: 1,
+      version: 3,
       onCreate: (db, version) async {
-        await _onCreate(db, version);
-        await _createBillingTables(db);
+        await _ensureAllTables(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        await _ensureAllTables(db);
       },
       onOpen: (db) async {
-        await _createBillingTables(db);
+        await _ensureAllTables(db);
       },
     );
   }
 
-  static Future<void> _onCreate(Database db, int version) async {
+  /// Ensures all 7 system tables exist and default seeds are populated
+  static Future<void> _ensureAllTables(Database db) async {
     // 1. Customers Table
     await db.execute('''
-      CREATE TABLE customers (
+      CREATE TABLE IF NOT EXISTS customers (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         shop_name TEXT NOT NULL,
@@ -70,7 +73,7 @@ class LocalDatabase {
 
     // 2. Lots Table
     await db.execute('''
-      CREATE TABLE lots (
+      CREATE TABLE IF NOT EXISTS lots (
         id TEXT PRIMARY KEY,
         lot_number TEXT UNIQUE NOT NULL,
         customer_id TEXT NOT NULL,
@@ -89,7 +92,7 @@ class LocalDatabase {
 
     // 3. Lot Items Table
     await db.execute('''
-      CREATE TABLE lot_items (
+      CREATE TABLE IF NOT EXISTS lot_items (
         id TEXT PRIMARY KEY,
         lot_id TEXT NOT NULL,
         serial_no INTEGER NOT NULL,
@@ -104,36 +107,15 @@ class LocalDatabase {
       )
     ''');
 
-    // 4. Seed initial default sample customers
-    final now = DateTime.now().toIso8601String();
-    await db.insert('customers', {
-      'id': 'cust_001',
-      'name': 'Ramesh Verma',
-      'shop_name': 'Verma Jewellers',
-      'phone': '9876543210',
-      'bis_reg_no': 'BIS-JWL-MH-00124',
-      'address': 'Zaveri Bazaar, Mumbai',
-      'created_at': now,
-    });
+    // 4. App Settings Table
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
 
-    await db.insert('customers', {
-      'id': 'cust_002',
-      'name': 'Anil Sharma',
-      'shop_name': 'Shree Ram Gold Arts',
-      'phone': '9822012345',
-      'bis_reg_no': 'BIS-JWL-DL-00981',
-      'address': 'Karol Bagh, New Delhi',
-      'created_at': now,
-    });
-  }
-
-  static Future<void> ensureBillingTables(Database db) async {
-    await _createBillingTables(db);
-    await _createAuthTables(db);
-  }
-
-  static Future<void> _createBillingTables(Database db) async {
-    // 4. Invoices Table
+    // 5. Invoices Table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS invoices (
         id TEXT PRIMARY KEY,
@@ -159,7 +141,7 @@ class LocalDatabase {
       )
     ''');
 
-    // 5. Invoice Items Table
+    // 6. Invoice Items Table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS invoice_items (
         id TEXT PRIMARY KEY,
@@ -175,10 +157,8 @@ class LocalDatabase {
         FOREIGN KEY (invoice_id) REFERENCES invoices (id) ON DELETE CASCADE
       )
     ''');
-  }
 
-  static Future<void> _createAuthTables(Database db) async {
-    // 6. Users Table
+    // 7. Users Table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
@@ -193,10 +173,36 @@ class LocalDatabase {
       )
     ''');
 
-    // Seed default admin, operator, and developer if table empty
-    final countRes = await db.rawQuery('SELECT COUNT(*) as cnt FROM users');
-    final count = countRes.isNotEmpty ? (countRes.first['cnt'] as num).toInt() : 0;
-    if (count == 0) {
+    // Seed default sample customers if empty
+    final custCountRes = await db.rawQuery('SELECT COUNT(*) as cnt FROM customers');
+    final custCount = custCountRes.isNotEmpty ? (custCountRes.first['cnt'] as num).toInt() : 0;
+    if (custCount == 0) {
+      final now = DateTime.now().toIso8601String();
+      await db.insert('customers', {
+        'id': 'cust_001',
+        'name': 'Ramesh Verma',
+        'shop_name': 'Verma Jewellers',
+        'phone': '9876543210',
+        'bis_reg_no': 'BIS-JWL-MH-00124',
+        'address': 'Zaveri Bazaar, Mumbai',
+        'created_at': now,
+      });
+
+      await db.insert('customers', {
+        'id': 'cust_002',
+        'name': 'Anil Sharma',
+        'shop_name': 'Shree Ram Gold Arts',
+        'phone': '9822012345',
+        'bis_reg_no': 'BIS-JWL-DL-00981',
+        'address': 'Karol Bagh, New Delhi',
+        'created_at': now,
+      });
+    }
+
+    // Seed default admin, operator, and developer if empty
+    final userCountRes = await db.rawQuery('SELECT COUNT(*) as cnt FROM users');
+    final userCount = userCountRes.isNotEmpty ? (userCountRes.first['cnt'] as num).toInt() : 0;
+    if (userCount == 0) {
       final now = DateTime.now().toIso8601String();
       await db.insert('users', {
         'id': 'usr_dev',
@@ -231,5 +237,10 @@ class LocalDatabase {
         'created_at': now,
       });
     }
+  }
+
+  /// Backward compatibility alias
+  static Future<void> ensureBillingTables(Database db) async {
+    await _ensureAllTables(db);
   }
 }

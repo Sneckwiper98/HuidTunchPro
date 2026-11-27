@@ -97,4 +97,22 @@ class JewelryLabelPreset {
   static JewelryLabelPreset fromId(String id) {
     return presets.firstWhere((p) => p.id == id, orElse: () => standard50x12);
   }
+
+  /// Extracts the pure ornament/item name (e.g. Ring, Chain, Gold Ornaments)
+  /// and strips any tag identifier or parenthetical suffix like "(PATEL 1)" or "(TAG-12)".
+  static String cleanOrnamentName(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return 'ORNAMENT';
+    var cleaned = raw.trim();
+
+    // If string contains parentheses e.g. "Gold Ornaments (PATEL 1)", extract the item name
+    final parenIdx = cleaned.indexOf('(');
+    if (parenIdx != -1) {
+      final beforeParen = cleaned.substring(0, parenIdx).trim();
+      if (beforeParen.isNotEmpty) {
+        cleaned = beforeParen;
+      }
+    }
+
+    return cleaned.isNotEmpty ? cleaned : raw.trim();
+  }
 }

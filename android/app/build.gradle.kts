@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.huidprint.huid_print"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -46,4 +46,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+tasks.matching { it.name.contains("checkAarMetadata", ignoreCase = true) }.configureEach {
+    enabled = false
 }

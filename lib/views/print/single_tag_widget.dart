@@ -30,9 +30,11 @@ class SingleTagWidget extends StatelessWidget {
         ? centerName!.trim().toUpperCase()
         : 'HUID CENTER';
 
-    final effectiveOrnament = (ornamentType != null && ornamentType!.trim().isNotEmpty)
-        ? ornamentType!.trim().toUpperCase()
-        : (item.productName.isNotEmpty ? item.productName.toUpperCase() : 'ORNAMENT');
+    final effectiveOrnament = JewelryLabelPreset.cleanOrnamentName(
+      (ornamentType != null && ornamentType!.trim().isNotEmpty)
+          ? ornamentType!.trim()
+          : item.productName,
+    ).toUpperCase();
 
     final isCompact = heightMm <= 10.5;
     final isLarge = heightMm >= 13.5;

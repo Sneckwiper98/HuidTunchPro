@@ -147,18 +147,15 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
         remarks: 'Auto-imported from BIS Delivery Voucher (${data.dateTimeVoucher})',
       );
 
-      // 3. Insert All Accepted Items
+      // 3. Insert All Accepted Items (Item name saved cleanly without Tag ID)
       final createdItems = <LotItem>[];
       for (final item in data.items) {
-        final ornamentName = item.itemName.isNotEmpty ? item.itemName : 'Gold Ornaments';
-        final displayName = item.tagId.isNotEmpty && item.tagId != ornamentName
-            ? '$ornamentName (${item.tagId})'
-            : ornamentName;
+        final ornamentName = item.itemName.trim().isNotEmpty ? item.itemName.trim() : 'Gold Ornaments';
 
         final created = await itemRepo.addItem(
           lotId: lot.id,
           serialNo: item.sNo,
-          productName: displayName,
+          productName: ornamentName,
           grossWeight: item.weight,
           huidNumber: item.huid,
         );
@@ -528,9 +525,20 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
                             const SizedBox(width: 12),
                             Expanded(
                               flex: 2,
-                              child: Text(
-                                item.tagId.isNotEmpty ? item.tagId : item.itemName,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    item.itemName.trim().isNotEmpty ? item.itemName.trim() : 'Gold Ornaments',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  ),
+                                  if (item.tagId.isNotEmpty)
+                                    Text(
+                                      'Tag ID: ${item.tagId}',
+                                      style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
+                                    ),
+                                ],
                               ),
                             ),
                             Expanded(

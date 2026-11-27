@@ -493,7 +493,7 @@ class _LabelPreviewScreenState extends ConsumerState<LabelPreviewScreen> {
                                   Row(
                                     children: [
                                       Text(
-                                        'Tag #${item.serialNo}: ${item.productName.toUpperCase()}',
+                                        'Item #${item.serialNo}: ${JewelryLabelPreset.cleanOrnamentName(item.productName).toUpperCase()}',
                                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey),
                                       ),
                                       const Spacer(),

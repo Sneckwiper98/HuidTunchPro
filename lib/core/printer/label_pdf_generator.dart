@@ -30,6 +30,7 @@ class LabelPdfGenerator {
     final isLongTail = widthMm >= 70.0;
 
     for (final item in items) {
+      final displayOrnament = JewelryLabelPreset.cleanOrnamentName(item.productName).toUpperCase();
       doc.addPage(
         pw.Page(
           pageFormat: pageFormat,
@@ -60,7 +61,7 @@ class LabelPdfGenerator {
                         children: [
                           pw.Expanded(
                             child: pw.Text(
-                              item.productName.toUpperCase(),
+                              displayOrnament,
                               style: pw.TextStyle(
                                 fontSize: isCompact ? 5.2 : (isLarge ? 6.5 : 5.8),
                                 fontWeight: pw.FontWeight.bold,

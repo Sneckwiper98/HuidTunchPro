@@ -69,6 +69,27 @@ void main() {
         expect(tsplQr, contains('AB12CD'));
       }
     });
+
+    test('Cleans tag ID suffix and prints only pure item name', () {
+      final itemWithTag = LotItem(
+        id: 'test_tag_1',
+        lotId: 'lot_1',
+        serialNo: 2,
+        productName: 'Gold Ornaments (PATEL 1)',
+        grossWeight: 14.250,
+        huidNumber: 'XY9876',
+        createdAt: DateTime.now(),
+      );
+
+      expect(JewelryLabelPreset.cleanOrnamentName('Gold Ornaments (PATEL 1)'), equals('Gold Ornaments'));
+      expect(JewelryLabelPreset.cleanOrnamentName('Ring (TAG-12)'), equals('Ring'));
+      expect(JewelryLabelPreset.cleanOrnamentName('Chain'), equals('Chain'));
+
+      final tspl = TsplGenerator.generateSingleTag(itemWithTag);
+      expect(tspl, contains('GOLD ORNAMENTS'));
+      expect(tspl, isNot(contains('(PATEL 1)')));
+      expect(tspl, isNot(contains('PATEL 1')));
+    });
   });
 
   group('LabelPdfGenerator Tests', () {

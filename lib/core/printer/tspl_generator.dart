@@ -25,9 +25,11 @@ class TsplGenerator {
     buffer.writeln('DIRECTION 1');
     buffer.writeln('CLS');
 
-    final displayOrnament = (ornamentType != null && ornamentType.isNotEmpty)
-        ? ornamentType
-        : (item.productName.isNotEmpty ? item.productName : 'ORNAMENT');
+    final displayOrnament = JewelryLabelPreset.cleanOrnamentName(
+      (ornamentType != null && ornamentType.isNotEmpty)
+          ? ornamentType
+          : item.productName,
+    );
 
     final totalDotsW = (widthMm * 8).round();
     final isCompact = heightMm <= 10.5;
