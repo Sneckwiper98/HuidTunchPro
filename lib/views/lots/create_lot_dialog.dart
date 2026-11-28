@@ -131,6 +131,7 @@ class _CreateLotDialogState extends ConsumerState<CreateLotDialog> {
   @override
   Widget build(BuildContext context) {
     final customersAsync = ref.watch(customersListProvider);
+    final screenWidth = MediaQuery.of(context).size.width;
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -145,14 +146,17 @@ class _CreateLotDialogState extends ConsumerState<CreateLotDialog> {
             child: const Icon(Icons.inventory_2_outlined, color: AppColors.darkGold, size: 22),
           ),
           const SizedBox(width: 10),
-          const Text(
-            'New Inward Lot Voucher',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+          const Expanded(
+            child: Text(
+              'New Inward Lot Voucher',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
       content: SizedBox(
-        width: 540,
+        width: screenWidth > 600 ? 540 : screenWidth * 0.92,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(

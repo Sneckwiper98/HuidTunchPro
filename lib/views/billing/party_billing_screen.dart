@@ -47,14 +47,23 @@ class _PartyBillingScreenState extends ConsumerState<PartyBillingScreen> with Si
     final unbilledLotsAsync = ref.watch(unbilledLotsProvider(filterCustId));
     final centerSettings = ref.watch(userSettingsProvider).valueOrNull;
 
+    final isMobile = MediaQuery.of(context).size.width < 750;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       appBar: AppBar(
-        title: const Row(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.receipt_long, color: AppColors.primaryGold),
-            SizedBox(width: 10),
-            Text('Party Billing & Tax Invoices', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            const Icon(Icons.receipt_long, color: AppColors.primaryGold, size: 20),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                isMobile ? 'Party Billing' : 'Party Billing & Tax Invoices',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: isMobile ? 15 : 18),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         actions: [
@@ -84,79 +93,142 @@ class _PartyBillingScreenState extends ConsumerState<PartyBillingScreen> with Si
         children: [
           // Filter Bar & KPI Summary
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 20, vertical: isMobile ? 10 : 14),
             color: Colors.white,
-            child: Row(
-              children: [
-                // Party Selector Dropdown
-                Expanded(
-                  flex: 3,
-                  child: customersAsync.when(
-                    data: (customers) {
-                      return DropdownButtonFormField<String>(
-                        value: _selectedCustomerId,
-                        decoration: InputDecoration(
-                          labelText: 'Filter by Party / Jeweller',
-                          prefixIcon: const Icon(Icons.store, color: AppColors.primaryGold),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: 'ALL',
-                            child: Text('All Parties / Jewellers (Consolidated)', style: TextStyle(fontWeight: FontWeight.bold)),
-                          ),
-                          ...customers.map(
-                            (c) => DropdownMenuItem(
-                              value: c.id,
-                              child: Text('${c.shopName} (${c.name})'),
+            child: isMobile
+                ? Column(
+                    children: [
+                      customersAsync.when(
+                        data: (customers) {
+                          return DropdownButtonFormField<String>(
+                            value: _selectedCustomerId,
+                            decoration: InputDecoration(
+                              labelText: 'Filter by Party / Jeweller',
+                              prefixIcon: const Icon(Icons.store, color: AppColors.primaryGold),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              isDense: true,
                             ),
-                          ),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() {
-                              _selectedCustomerId = val;
-                              _selectedLotIds.clear();
-                            });
-                          }
+                            items: [
+                              const DropdownMenuItem(
+                                value: 'ALL',
+                                child: Text('All Parties / Jewellers (Consolidated)', style: TextStyle(fontWeight: FontWeight.bold)),
+                              ),
+                              ...customers.map(
+                                (c) => DropdownMenuItem(
+                                  value: c.id,
+                                  child: Text('${c.shopName} (${c.name})'),
+                                ),
+                              ),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() {
+                                  _selectedCustomerId = val;
+                                  _selectedLotIds.clear();
+                                });
+                              }
+                            },
+                          );
                         },
-                      );
-                    },
-                    loading: () => const LinearProgressIndicator(),
-                    error: (e, _) => Text('Error loading parties: $e'),
-                  ),
-                ),
-                const SizedBox(width: 16),
+                        loading: () => const LinearProgressIndicator(),
+                        error: (e, _) => Text('Error loading parties: $e'),
+                      ),
+                      const SizedBox(height: 8),
+                      invoicesAsync.when(
+                        data: (invoices) {
+                          final totalBilled = invoices.fold<double>(0.0, (sum, i) => sum + i.grandTotal);
+                          final totalPaid = invoices
+                              .where((i) => i.paymentStatus.toUpperCase() == 'PAID')
+                              .fold<double>(0.0, (sum, i) => sum + i.grandTotal);
+                          final totalPending = totalBilled - totalPaid;
 
-                // KPI Stats Pill
-                Expanded(
-                  flex: 4,
-                  child: invoicesAsync.when(
-                    data: (invoices) {
-                      final totalBilled = invoices.fold<double>(0.0, (sum, i) => sum + i.grandTotal);
-                      final totalPaid = invoices
-                          .where((i) => i.paymentStatus.toUpperCase() == 'PAID')
-                          .fold<double>(0.0, (sum, i) => sum + i.grandTotal);
-                      final totalPending = totalBilled - totalPaid;
+                          return Row(
+                            children: [
+                              _kpiBadge('Total Billed', '₹${totalBilled.toStringAsFixed(0)}', Colors.blue.shade800),
+                              const SizedBox(width: 6),
+                              _kpiBadge('Paid', '₹${totalPaid.toStringAsFixed(0)}', Colors.green.shade800),
+                              const SizedBox(width: 6),
+                              _kpiBadge('Pending', '₹${totalPending.toStringAsFixed(0)}', Colors.orange.shade900),
+                            ],
+                          );
+                        },
+                        loading: () => const SizedBox.shrink(),
+                        error: (_, __) => const SizedBox.shrink(),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      // Party Selector Dropdown
+                      Expanded(
+                        flex: 3,
+                        child: customersAsync.when(
+                          data: (customers) {
+                            return DropdownButtonFormField<String>(
+                              value: _selectedCustomerId,
+                              decoration: InputDecoration(
+                                labelText: 'Filter by Party / Jeweller',
+                                prefixIcon: const Icon(Icons.store, color: AppColors.primaryGold),
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                isDense: true,
+                              ),
+                              items: [
+                                const DropdownMenuItem(
+                                  value: 'ALL',
+                                  child: Text('All Parties / Jewellers (Consolidated)', style: TextStyle(fontWeight: FontWeight.bold)),
+                                ),
+                                ...customers.map(
+                                  (c) => DropdownMenuItem(
+                                    value: c.id,
+                                    child: Text('${c.shopName} (${c.name})'),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setState(() {
+                                    _selectedCustomerId = val;
+                                    _selectedLotIds.clear();
+                                  });
+                                }
+                              },
+                            );
+                          },
+                          loading: () => const LinearProgressIndicator(),
+                          error: (e, _) => Text('Error loading parties: $e'),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
 
-                      return Row(
-                        children: [
-                          _kpiBadge('Total Billed', '₹${totalBilled.toStringAsFixed(0)}', Colors.blue.shade800),
-                          const SizedBox(width: 8),
-                          _kpiBadge('Paid', '₹${totalPaid.toStringAsFixed(0)}', Colors.green.shade800),
-                          const SizedBox(width: 8),
-                          _kpiBadge('Pending', '₹${totalPending.toStringAsFixed(0)}', Colors.orange.shade900),
-                        ],
-                      );
-                    },
-                    loading: () => const SizedBox.shrink(),
-                    error: (_, __) => const SizedBox.shrink(),
+                      // KPI Stats Pill
+                      Expanded(
+                        flex: 4,
+                        child: invoicesAsync.when(
+                          data: (invoices) {
+                            final totalBilled = invoices.fold<double>(0.0, (sum, i) => sum + i.grandTotal);
+                            final totalPaid = invoices
+                                .where((i) => i.paymentStatus.toUpperCase() == 'PAID')
+                                .fold<double>(0.0, (sum, i) => sum + i.grandTotal);
+                            final totalPending = totalBilled - totalPaid;
+
+                            return Row(
+                              children: [
+                                _kpiBadge('Total Billed', '₹${totalBilled.toStringAsFixed(0)}', Colors.blue.shade800),
+                                const SizedBox(width: 8),
+                                _kpiBadge('Paid', '₹${totalPaid.toStringAsFixed(0)}', Colors.green.shade800),
+                                const SizedBox(width: 8),
+                                _kpiBadge('Pending', '₹${totalPending.toStringAsFixed(0)}', Colors.orange.shade900),
+                              ],
+                            );
+                          },
+                          loading: () => const SizedBox.shrink(),
+                          error: (_, __) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
 
           const Divider(height: 1),
@@ -167,10 +239,10 @@ class _PartyBillingScreenState extends ConsumerState<PartyBillingScreen> with Si
               controller: _tabController,
               children: [
                 // Tab 1: Unbilled Lots
-                _buildUnbilledLotsTab(unbilledLotsAsync, customersAsync),
+                _buildUnbilledLotsTab(unbilledLotsAsync, customersAsync, isMobile: isMobile),
 
                 // Tab 2: Invoice History
-                _buildInvoiceHistoryTab(invoicesAsync, centerSettings),
+                _buildInvoiceHistoryTab(invoicesAsync, centerSettings, isMobile: isMobile),
               ],
             ),
           ),
@@ -202,7 +274,11 @@ class _PartyBillingScreenState extends ConsumerState<PartyBillingScreen> with Si
     );
   }
 
-  Widget _buildUnbilledLotsTab(AsyncValue<List<Lot>> unbilledLotsAsync, AsyncValue<List<Customer>> customersAsync) {
+  Widget _buildUnbilledLotsTab(
+    AsyncValue<List<Lot>> unbilledLotsAsync,
+    AsyncValue<List<Customer>> customersAsync, {
+    required bool isMobile,
+  }) {
     return unbilledLotsAsync.when(
       data: (lots) {
         if (lots.isEmpty) {
@@ -232,42 +308,84 @@ class _PartyBillingScreenState extends ConsumerState<PartyBillingScreen> with Si
           children: [
             // Selection Summary & Bill Generation Action Bar
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 20, vertical: 10),
               color: Colors.amber.shade50,
-              child: Row(
-                children: [
-                  Checkbox(
-                    value: _selectedLotIds.length == lots.length && lots.isNotEmpty,
-                    tristate: _selectedLotIds.isNotEmpty && _selectedLotIds.length < lots.length,
-                    onChanged: (val) {
-                      setState(() {
-                        if (val == true) {
-                          _selectedLotIds.addAll(lots.map((l) => l.id));
-                        } else {
-                          _selectedLotIds.clear();
-                        }
-                      });
-                    },
-                  ),
-                  Text(
-                    'Select All (${_selectedLotIds.length} of ${lots.length} selected)',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  const Spacer(),
-                  ElevatedButton.icon(
-                    icon: const Icon(Icons.add_shopping_cart),
-                    label: Text('Generate Bill for ${_selectedLotIds.length} Lots'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _selectedLotIds.isEmpty ? Colors.grey : AppColors.bgDark,
-                      foregroundColor: AppColors.primaryGold,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: isMobile
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Checkbox(
+                              value: _selectedLotIds.length == lots.length && lots.isNotEmpty,
+                              tristate: _selectedLotIds.isNotEmpty && _selectedLotIds.length < lots.length,
+                              onChanged: (val) {
+                                setState(() {
+                                  if (val == true) {
+                                    _selectedLotIds.addAll(lots.map((l) => l.id));
+                                  } else {
+                                    _selectedLotIds.clear();
+                                  }
+                                });
+                              },
+                            ),
+                            Expanded(
+                              child: Text(
+                                'Select All (${_selectedLotIds.length}/${lots.length} selected)',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_selectedLotIds.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          ElevatedButton.icon(
+                            icon: const Icon(Icons.add_shopping_cart, size: 16),
+                            label: Text('Generate Bill (${_selectedLotIds.length} Lots)'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.bgDark,
+                              foregroundColor: AppColors.primaryGold,
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                            onPressed: () => _openBillDialogForSelected(lots, customers),
+                          ),
+                        ],
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Checkbox(
+                          value: _selectedLotIds.length == lots.length && lots.isNotEmpty,
+                          tristate: _selectedLotIds.isNotEmpty && _selectedLotIds.length < lots.length,
+                          onChanged: (val) {
+                            setState(() {
+                              if (val == true) {
+                                _selectedLotIds.addAll(lots.map((l) => l.id));
+                              } else {
+                                _selectedLotIds.clear();
+                              }
+                            });
+                          },
+                        ),
+                        Text(
+                          'Select All (${_selectedLotIds.length} of ${lots.length} selected)',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                        const Spacer(),
+                        ElevatedButton.icon(
+                          icon: const Icon(Icons.add_shopping_cart),
+                          label: Text('Generate Bill for ${_selectedLotIds.length} Lots'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _selectedLotIds.isEmpty ? Colors.grey : AppColors.bgDark,
+                            foregroundColor: AppColors.primaryGold,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          ),
+                          onPressed: _selectedLotIds.isEmpty
+                              ? null
+                              : () => _openBillDialogForSelected(lots, customers),
+                        ),
+                      ],
                     ),
-                    onPressed: _selectedLotIds.isEmpty
-                        ? null
-                        : () => _openBillDialogForSelected(lots, customers),
-                  ),
-                ],
-              ),
             ),
 
             // List of Unbilled Lots
@@ -306,84 +424,108 @@ class _PartyBillingScreenState extends ConsumerState<PartyBillingScreen> with Si
                         ),
                       ],
                     ),
-                    child: ListTile(
-                      leading: Checkbox(
-                        value: isSelected,
-                        onChanged: (val) {
-                          setState(() {
-                            if (val == true) {
-                              _selectedLotIds.add(lot.id);
-                            } else {
-                              _selectedLotIds.remove(lot.id);
-                            }
-                          });
-                        },
-                      ),
-                      title: Row(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 12, vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            lot.lotNumber,
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: AppColors.bgDark),
+                          Row(
+                            children: [
+                              Checkbox(
+                                value: isSelected,
+                                onChanged: (val) {
+                                  setState(() {
+                                    if (val == true) {
+                                      _selectedLotIds.add(lot.id);
+                                    } else {
+                                      _selectedLotIds.remove(lot.id);
+                                    }
+                                  });
+                                },
+                              ),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      lot.lotNumber,
+                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: AppColors.bgDark),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: lot.metalType == 'SILVER' ? Colors.blue.shade50 : Colors.amber.shade50,
+                                        borderRadius: BorderRadius.circular(4),
+                                        border: Border.all(
+                                          color: lot.metalType == 'SILVER' ? Colors.blue.shade200 : Colors.amber.shade300,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '${lot.metalType} (${lot.declaredPurity})',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: lot.metalType == 'SILVER' ? Colors.blue.shade900 : Colors.amber.shade900,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              ElevatedButton.icon(
+                                icon: const Icon(Icons.receipt, size: 14),
+                                label: const Text('Bill', style: TextStyle(fontSize: 12)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primaryGold,
+                                  foregroundColor: AppColors.bgDark,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                ),
+                                onPressed: () {
+                                  showDialog(
+                                    context: context,
+                                    builder: (context) => GenerateInvoiceDialog(
+                                      customer: customer,
+                                      selectedLots: [lot],
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: lot.metalType == 'SILVER' ? Colors.blue.shade50 : Colors.amber.shade50,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
-                                color: lot.metalType == 'SILVER' ? Colors.blue.shade200 : Colors.amber.shade300,
-                              ),
-                            ),
-                            child: Text(
-                              '${lot.metalType} (${lot.declaredPurity})',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: lot.metalType == 'SILVER' ? Colors.blue.shade900 : Colors.amber.shade900,
-                              ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 44, bottom: 4),
+                            child: Wrap(
+                              spacing: 12,
+                              runSpacing: 4,
+                              children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.store, size: 13, color: Colors.grey),
+                                    const SizedBox(width: 4),
+                                    Text(customer.shopName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.black87)),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.straighten, size: 13, color: Colors.grey),
+                                    const SizedBox(width: 4),
+                                    Text('${lot.totalPieces} Pcs', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.scale, size: 13, color: Colors.teal),
+                                    const SizedBox(width: 4),
+                                    Text('${lot.totalGrossWeight.toStringAsFixed(3)} g', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal)),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                         ],
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.store, size: 14, color: Colors.grey),
-                            const SizedBox(width: 4),
-                            Text(
-                              customer.shopName,
-                              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
-                            ),
-                            const SizedBox(width: 16),
-                            const Icon(Icons.straighten, size: 14, color: Colors.grey),
-                            const SizedBox(width: 4),
-                            Text('${lot.totalPieces} Pieces / Tags'),
-                            const SizedBox(width: 16),
-                            const Icon(Icons.scale, size: 14, color: Colors.grey),
-                            const SizedBox(width: 4),
-                            Text('${lot.totalGrossWeight.toStringAsFixed(3)} g'),
-                          ],
-                        ),
-                      ),
-                      trailing: ElevatedButton.icon(
-                        icon: const Icon(Icons.receipt, size: 16),
-                        label: const Text('Bill This Lot'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryGold,
-                          foregroundColor: AppColors.bgDark,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        ),
-                        onPressed: () {
-                          showDialog(
-                            context: context,
-                            builder: (context) => GenerateInvoiceDialog(
-                              customer: customer,
-                              selectedLots: [lot],
-                            ),
-                          );
-                        },
                       ),
                     ),
                   );
@@ -398,7 +540,11 @@ class _PartyBillingScreenState extends ConsumerState<PartyBillingScreen> with Si
     );
   }
 
-  Widget _buildInvoiceHistoryTab(AsyncValue<List<Invoice>> invoicesAsync, dynamic centerSettings) {
+  Widget _buildInvoiceHistoryTab(
+    AsyncValue<List<Invoice>> invoicesAsync,
+    dynamic centerSettings, {
+    required bool isMobile,
+  }) {
     return invoicesAsync.when(
       data: (invoices) {
         if (invoices.isEmpty) {
@@ -423,12 +569,148 @@ class _PartyBillingScreenState extends ConsumerState<PartyBillingScreen> with Si
         }
 
         return ListView.separated(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(isMobile ? 10 : 16),
           itemCount: invoices.length,
           separatorBuilder: (context, _) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
             final inv = invoices[index];
             final isPaid = inv.paymentStatus.toUpperCase() == 'PAID';
+
+            if (isMobile) {
+              return Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 1,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: isPaid ? Colors.green.shade50 : Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Icon(
+                              isPaid ? Icons.check_circle : Icons.hourglass_top,
+                              color: isPaid ? Colors.green : Colors.red,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              inv.invoiceNumber,
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: AppColors.bgDark),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isPaid ? Colors.green.shade100 : Colors.red.shade100,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              inv.paymentStatus.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: isPaid ? Colors.green.shade900 : Colors.red.shade900,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
+                            onPressed: () async {
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                  title: const Text('Delete Invoice?'),
+                                  content: Text('Delete invoice ${inv.invoiceNumber}? Lots will revert to unbilled.'),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                                      onPressed: () => Navigator.pop(context, true),
+                                      child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirm == true) {
+                                await ref.read(invoiceRepoProvider).deleteInvoice(inv.id);
+                                ref.invalidate(invoicesListProvider);
+                                ref.invalidate(unbilledLotsProvider);
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Party: ${inv.customerShop} (${inv.customerName})',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '${inv.invoiceDate.toString().split(' ')[0]} • ${inv.items.length} Lots',
+                            style: const TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
+                          Text(
+                            '₹${inv.grandTotal.toStringAsFixed(2)}',
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.darkGold),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              icon: Icon(isPaid ? Icons.undo : Icons.check_circle_outline, size: 15),
+                              label: Text(isPaid ? 'Mark Pending' : 'Mark Paid', style: const TextStyle(fontSize: 12)),
+                              onPressed: () async {
+                                final newStatus = isPaid ? 'PENDING' : 'PAID';
+                                await ref.read(invoiceRepoProvider).updatePaymentStatus(inv.id, newStatus, inv.paymentMode);
+                                ref.invalidate(invoicesListProvider);
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              icon: const Icon(Icons.print, size: 15),
+                              label: const Text('PDF Invoice', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.blue.shade700,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () async {
+                                final settings = centerSettings ?? ref.read(userSettingsProvider).valueOrNull;
+                                final pdfBytes = await InvoicePdfGenerator.generateInvoicePdf(
+                                  invoice: inv,
+                                  centerSettings: settings,
+                                );
+                                await Printing.layoutPdf(
+                                  onLayout: (format) async => pdfBytes,
+                                  name: 'Invoice_${inv.invoiceNumber}',
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
 
             return Card(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

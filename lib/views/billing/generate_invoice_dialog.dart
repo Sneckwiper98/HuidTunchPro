@@ -33,7 +33,6 @@ class _GenerateInvoiceDialogState extends ConsumerState<GenerateInvoiceDialog> {
   @override
   void initState() {
     super.initState();
-    // Default rate from user center settings or 45.0
     final defaultRate = ref.read(userSettingsProvider).valueOrNull?.hallmarkRatePerPc ?? 45.0;
     _rateController.text = defaultRate.toStringAsFixed(2);
   }
@@ -62,12 +61,20 @@ class _GenerateInvoiceDialogState extends ConsumerState<GenerateInvoiceDialog> {
     final grandTotal = rawTotal.roundToDouble();
     final roundOff = grandTotal - rawTotal;
 
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final isMobile = screenWidth < 750;
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 10 : 40,
+        vertical: isMobile ? 12 : 24,
+      ),
       child: Container(
-        width: 780,
-        height: 640,
-        padding: const EdgeInsets.all(24),
+        width: isMobile ? screenWidth * 0.96 : 780,
+        height: isMobile ? screenHeight * 0.94 : 640,
+        padding: EdgeInsets.all(isMobile ? 14 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -83,20 +90,22 @@ class _GenerateInvoiceDialogState extends ConsumerState<GenerateInvoiceDialog> {
                   child: const Icon(Icons.receipt_long, color: AppColors.darkGold, size: 24),
                 ),
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Generate GST Tax Invoice',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.bgDark),
-                    ),
-                    Text(
-                      'Party: ${widget.customer.shopName} (${widget.customer.name})',
-                      style: const TextStyle(fontSize: 13, color: Colors.grey, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Generate GST Tax Invoice',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.bgDark),
+                      ),
+                      Text(
+                        'Party: ${widget.customer.shopName}',
+                        style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
-                const Spacer(),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
@@ -104,237 +113,323 @@ class _GenerateInvoiceDialogState extends ConsumerState<GenerateInvoiceDialog> {
               ],
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             const Divider(height: 1),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
-            // Lots Included
+            // Content Body
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Left Column: Selected Lots List
-                  Expanded(
-                    flex: 3,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Selected Lots for Billing (${widget.selectedLots.length})',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                        ),
-                        const SizedBox(height: 8),
-                        Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.grey.shade300),
-                            ),
-                            child: ListView.separated(
-                              padding: const EdgeInsets.all(8),
-                              itemCount: widget.selectedLots.length,
-                              separatorBuilder: (context, _) => const Divider(height: 1),
-                              itemBuilder: (context, index) {
-                                final lot = widget.selectedLots[index];
-                                return ListTile(
-                                  dense: true,
-                                  leading: CircleAvatar(
-                                    radius: 12,
-                                    backgroundColor: lot.metalType == 'SILVER'
-                                        ? Colors.blueGrey.shade100
-                                        : AppColors.lightGold,
-                                    child: Text(
-                                      '${index + 1}',
-                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                  title: Text(
-                                    lot.lotNumber,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                  ),
-                                  subtitle: Text(
-                                    '${lot.totalPieces} Pcs  •  ${lot.totalGrossWeight.toStringAsFixed(3)} g  •  ${lot.metalType}',
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
-                                  trailing: Text(
-                                    '₹${(lot.totalPieces * ratePerPc).toStringAsFixed(2)}',
-                                    style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.darkGold),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('Total Pieces: $totalPieces', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                              Text('Total Weight: ${totalWeight.toStringAsFixed(3)} g', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(width: 16),
-
-                  // Right Column: Rate, Payment & Calculations
-                  Expanded(
-                    flex: 2,
-                    child: SingleChildScrollView(
+              child: isMobile
+                  ? SingleChildScrollView(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Billing Settings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          const SizedBox(height: 8),
-
-                          // Rate input
-                          TextFormField(
-                            controller: _rateController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            decoration: const InputDecoration(
-                              labelText: 'Hallmark / Label Rate per Pc (₹)',
-                              prefixIcon: Icon(Icons.currency_rupee, size: 16),
-                              isDense: true,
-                              border: OutlineInputBorder(),
-                            ),
-                            onChanged: (val) => setState(() {}),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Payment Mode
-                          DropdownButtonFormField<String>(
-                            value: _paymentMode,
-                            decoration: const InputDecoration(
-                              labelText: 'Payment Mode',
-                              isDense: true,
-                              border: OutlineInputBorder(),
-                            ),
-                            items: const [
-                              DropdownMenuItem(value: 'CASH', child: Text('Cash')),
-                              DropdownMenuItem(value: 'UPI', child: Text('UPI / QR')),
-                              DropdownMenuItem(value: 'BANK_TRANSFER', child: Text('Bank Transfer (NEFT/RTGS)')),
-                            ],
-                            onChanged: (val) => setState(() => _paymentMode = val ?? 'CASH'),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Payment Status
-                          DropdownButtonFormField<String>(
-                            value: _paymentStatus,
-                            decoration: const InputDecoration(
-                              labelText: 'Payment Status',
-                              isDense: true,
-                              border: OutlineInputBorder(),
-                            ),
-                            items: const [
-                              DropdownMenuItem(value: 'PAID', child: Text('PAID (Received)')),
-                              DropdownMenuItem(value: 'PENDING', child: Text('PENDING (Outstanding)')),
-                            ],
-                            onChanged: (val) => setState(() => _paymentStatus = val ?? 'PAID'),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Remarks/Notes
-                          TextFormField(
-                            controller: _notesController,
-                            decoration: const InputDecoration(
-                              labelText: 'Notes (Optional)',
-                              hintText: 'e.g. Paid via GooglePay',
-                              isDense: true,
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Calculation Summary Card
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: AppColors.lightGold,
+                              color: Colors.grey.shade100,
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: AppColors.primaryGold.withValues(alpha: 0.5)),
+                              border: Border.all(color: Colors.grey.shade300),
                             ),
-                            child: Column(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                _summaryRow('Subtotal (Taxable):', '₹${subtotal.toStringAsFixed(2)}'),
-                                const SizedBox(height: 4),
-                                _summaryRow('CGST @ 9%:', '₹${cgst.toStringAsFixed(2)}'),
-                                const SizedBox(height: 4),
-                                _summaryRow('SGST @ 9%:', '₹${sgst.toStringAsFixed(2)}'),
-                                if (roundOff != 0) ...[
-                                  const SizedBox(height: 4),
-                                  _summaryRow('Round Off:', '₹${roundOff.toStringAsFixed(2)}'),
-                                ],
-                                const Divider(height: 12),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const Text('Grand Total:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                    Text(
-                                      '₹${grandTotal.toStringAsFixed(2)}',
-                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.darkGold),
-                                    ),
-                                  ],
+                                Text(
+                                  '${widget.selectedLots.length} Lots Selected',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.bgDark),
+                                ),
+                                Text(
+                                  '$totalPieces Pcs • ${totalWeight.toStringAsFixed(3)} g',
+                                  style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.darkGold, fontSize: 13),
                                 ),
                               ],
                             ),
                           ),
+                          const SizedBox(height: 14),
+
+                          _buildBillingForm(
+                            subtotal: subtotal,
+                            cgst: cgst,
+                            sgst: sgst,
+                            roundOff: roundOff,
+                            grandTotal: grandTotal,
+                          ),
                         ],
                       ),
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Left Column: Selected Lots List
+                        Expanded(
+                          flex: 3,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Selected Lots for Billing (${widget.selectedLots.length})',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              ),
+                              const SizedBox(height: 8),
+                              Expanded(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.grey.shade300),
+                                  ),
+                                  child: ListView.separated(
+                                    padding: const EdgeInsets.all(8),
+                                    itemCount: widget.selectedLots.length,
+                                    separatorBuilder: (context, _) => const Divider(height: 1),
+                                    itemBuilder: (context, index) {
+                                      final lot = widget.selectedLots[index];
+                                      return ListTile(
+                                        dense: true,
+                                        leading: CircleAvatar(
+                                          radius: 12,
+                                          backgroundColor: lot.metalType == 'SILVER'
+                                              ? Colors.blueGrey.shade100
+                                              : AppColors.lightGold,
+                                          child: Text(
+                                            '${index + 1}',
+                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                                          ),
+                                        ),
+                                        title: Text(
+                                          lot.lotNumber,
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                        ),
+                                        subtitle: Text(
+                                          '${lot.metalType} (${lot.declaredPurity}) • ${lot.totalPieces} Pcs',
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                        trailing: Text(
+                                          '${lot.totalGrossWeight.toStringAsFixed(3)} g',
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.darkGold),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade100,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text('Total Articles & Wt:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                                    Text(
+                                      '$totalPieces Pcs | ${totalWeight.toStringAsFixed(3)} g',
+                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: AppColors.darkGold),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 20),
+
+                        // Right Column: Form
+                        Expanded(
+                          flex: 4,
+                          child: SingleChildScrollView(
+                            child: _buildBillingForm(
+                              subtotal: subtotal,
+                              cgst: cgst,
+                              sgst: sgst,
+                              roundOff: roundOff,
+                              grandTotal: grandTotal,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             const Divider(height: 1),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
             // Actions
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
-                const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  icon: _isSaving
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.save),
-                  label: const Text('Save Invoice Only'),
-                  onPressed: _isSaving ? null : () => _saveAndOptionallyPrint(printDirect: false),
-                ),
-                const SizedBox(width: 12),
-                ElevatedButton.icon(
-                  icon: _isSaving
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.print),
-                  label: const Text('Save & Print Tax Invoice', style: TextStyle(fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green.shade700,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            isMobile
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ElevatedButton.icon(
+                        icon: _isSaving
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.print, size: 18),
+                        label: const Text('Save & Print Tax Invoice', style: TextStyle(fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green.shade700,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        onPressed: _isSaving ? null : () => _saveAndOptionallyPrint(printDirect: true),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('Cancel'),
+                          ),
+                          const Spacer(),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.save, size: 16),
+                            label: const Text('Save Only', style: TextStyle(fontSize: 12)),
+                            onPressed: _isSaving ? null : () => _saveAndOptionallyPrint(printDirect: false),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 12),
+                      OutlinedButton.icon(
+                        icon: _isSaving
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.save),
+                        label: const Text('Save Invoice Only'),
+                        onPressed: _isSaving ? null : () => _saveAndOptionallyPrint(printDirect: false),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton.icon(
+                        icon: _isSaving
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.print),
+                        label: const Text('Save & Print Tax Invoice', style: TextStyle(fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green.shade700,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        ),
+                        onPressed: _isSaving ? null : () => _saveAndOptionallyPrint(printDirect: true),
+                      ),
+                    ],
                   ),
-                  onPressed: _isSaving ? null : () => _saveAndOptionallyPrint(printDirect: true),
-                ),
-              ],
-            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildBillingForm({
+    required double subtotal,
+    required double cgst,
+    required double sgst,
+    required double roundOff,
+    required double grandTotal,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Rate input
+        TextFormField(
+          controller: _rateController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Hallmark / Label Rate per Pc (₹)',
+            prefixIcon: Icon(Icons.currency_rupee, size: 16),
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (val) => setState(() {}),
+        ),
+        const SizedBox(height: 12),
+
+        // Payment Mode
+        DropdownButtonFormField<String>(
+          value: _paymentMode,
+          decoration: const InputDecoration(
+            labelText: 'Payment Mode',
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+          items: const [
+            DropdownMenuItem(value: 'CASH', child: Text('Cash')),
+            DropdownMenuItem(value: 'UPI', child: Text('UPI / QR')),
+            DropdownMenuItem(value: 'BANK_TRANSFER', child: Text('Bank Transfer (NEFT/RTGS)')),
+          ],
+          onChanged: (val) => setState(() => _paymentMode = val ?? 'CASH'),
+        ),
+        const SizedBox(height: 12),
+
+        // Payment Status
+        DropdownButtonFormField<String>(
+          value: _paymentStatus,
+          decoration: const InputDecoration(
+            labelText: 'Payment Status',
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+          items: const [
+            DropdownMenuItem(value: 'PAID', child: Text('PAID (Received)')),
+            DropdownMenuItem(value: 'PENDING', child: Text('PENDING (Outstanding)')),
+          ],
+          onChanged: (val) => setState(() => _paymentStatus = val ?? 'PAID'),
+        ),
+        const SizedBox(height: 12),
+
+        // Remarks/Notes
+        TextFormField(
+          controller: _notesController,
+          decoration: const InputDecoration(
+            labelText: 'Notes (Optional)',
+            hintText: 'e.g. Paid via GooglePay',
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Calculation Summary Card
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.lightGold,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.primaryGold.withValues(alpha: 0.5)),
+          ),
+          child: Column(
+            children: [
+              _summaryRow('Subtotal (Taxable):', '₹${subtotal.toStringAsFixed(2)}'),
+              const SizedBox(height: 4),
+              _summaryRow('CGST @ 9%:', '₹${cgst.toStringAsFixed(2)}'),
+              const SizedBox(height: 4),
+              _summaryRow('SGST @ 9%:', '₹${sgst.toStringAsFixed(2)}'),
+              if (roundOff != 0) ...[
+                const SizedBox(height: 4),
+                _summaryRow('Round Off:', '₹${roundOff.toStringAsFixed(2)}'),
+              ],
+              const Divider(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Grand Total:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  Text(
+                    '₹${grandTotal.toStringAsFixed(2)}',
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.darkGold),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

@@ -228,12 +228,20 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final isMobile = screenWidth < 750;
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 10 : 40,
+        vertical: isMobile ? 12 : 24,
+      ),
       child: Container(
-        width: 820,
-        height: 680,
-        padding: const EdgeInsets.all(24),
+        width: isMobile ? screenWidth * 0.96 : 820,
+        height: isMobile ? screenHeight * 0.94 : 680,
+        padding: EdgeInsets.all(isMobile ? 14 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -437,69 +445,121 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
             ] else ...[
               // Extracted Headers Card
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(isMobile ? 10 : 16),
                 decoration: BoxDecoration(
                   color: AppColors.lightGold,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.primaryGold.withValues(alpha: 0.5)),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                child: isMobile
+                    ? Column(
                         children: [
-                          const Text('Jeweler Name:', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                          Text(
-                            _parsedData!.jewelerName,
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.bgDark),
-                            overflow: TextOverflow.ellipsis,
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Jeweler Name:', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                                    Text(
+                                      _parsedData!.jewelerName,
+                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.bgDark),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Voucher No:', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                                    Text(
+                                      _parsedData!.deliveryVoucherNo,
+                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.darkGold),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Text(
+                                'Category: ${_parsedData!.materialCategory}',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                              ),
+                              const Spacer(),
+                              Text(
+                                'Date: ${_parsedData!.dateTimeVoucher}',
+                                style: const TextStyle(fontSize: 11, color: Colors.grey),
+                              ),
+                            ],
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Jeweler Name:', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                Text(
+                                  _parsedData!.jewelerName,
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.bgDark),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Delivery Voucher No:', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                Text(
+                                  _parsedData!.deliveryVoucherNo,
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.darkGold),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            flex: 1,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Category:', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                Text(
+                                  _parsedData!.materialCategory,
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Voucher Date:', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                Text(
+                                  _parsedData!.dateTimeVoucher,
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Delivery Voucher No:', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                          Text(
-                            _parsedData!.deliveryVoucherNo,
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.darkGold),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      flex: 1,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Category:', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                          Text(
-                            _parsedData!.materialCategory,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Voucher Date:', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                          Text(
-                            _parsedData!.dateTimeVoucher,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
               ),
               const SizedBox(height: 12),
 
@@ -627,37 +687,73 @@ class _UploadVoucherPdfDialogState extends ConsumerState<UploadVoucherPdfDialog>
               const SizedBox(height: 16),
 
               // Bottom Actions
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  const SizedBox(width: 12),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.save_alt),
-                    label: Text(_existingLot != null ? 'Update Inward Lot' : 'Save Inward Lot Only'),
-                    onPressed: _isImporting ? null : () => _executeImport(directPrint: false),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton.icon(
-                    icon: _isImporting
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : const Icon(Icons.print),
-                    label: Text(
-                      _existingLot != null ? 'Update Lot & Print Labels Directly' : 'Create Lot & Print Labels Directly',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+              isMobile
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ElevatedButton.icon(
+                          icon: _isImporting
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              : const Icon(Icons.print, size: 18),
+                          label: Text(
+                            _existingLot != null ? 'Update & Print Labels' : 'Create & Print Labels',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.green.shade700,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                          ),
+                          onPressed: _isImporting ? null : () => _executeImport(directPrint: true),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            TextButton(
+                              onPressed: () => Navigator.of(context).pop(),
+                              child: const Text('Cancel'),
+                            ),
+                            const Spacer(),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.save_alt, size: 16),
+                              label: Text(_existingLot != null ? 'Update Only' : 'Save Only', style: const TextStyle(fontSize: 12)),
+                              onPressed: _isImporting ? null : () => _executeImport(directPrint: false),
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                        const SizedBox(width: 12),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.save_alt),
+                          label: Text(_existingLot != null ? 'Update Inward Lot' : 'Save Inward Lot Only'),
+                          onPressed: _isImporting ? null : () => _executeImport(directPrint: false),
+                        ),
+                        const SizedBox(width: 12),
+                        ElevatedButton.icon(
+                          icon: _isImporting
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              : const Icon(Icons.print),
+                          label: Text(
+                            _existingLot != null ? 'Update Lot & Print Labels Directly' : 'Create Lot & Print Labels Directly',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.green.shade700,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                          ),
+                          onPressed: _isImporting ? null : () => _executeImport(directPrint: true),
+                        ),
+                      ],
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green.shade700,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    ),
-                    onPressed: _isImporting ? null : () => _executeImport(directPrint: true),
-                  ),
-                ],
-              ),
             ],
           ],
         ),

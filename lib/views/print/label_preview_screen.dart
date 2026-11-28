@@ -139,6 +139,84 @@ class _LabelPreviewScreenState extends ConsumerState<LabelPreviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 800;
+
+    if (isMobile) {
+      return DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          backgroundColor: const Color(0xFFF1F5F9),
+          appBar: AppBar(
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Tag Print Station',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                ),
+                Text(
+                  'Lot: ${widget.lot.lotNumber} • ${widget.items.length} Tags',
+                  style: const TextStyle(fontSize: 11, color: Colors.white70),
+                ),
+              ],
+            ),
+            bottom: const TabBar(
+              indicatorColor: AppColors.primaryGold,
+              indicatorWeight: 3,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white70,
+              tabs: [
+                Tab(icon: Icon(Icons.style, size: 20), text: 'Preview Tags'),
+                Tab(icon: Icon(Icons.tune, size: 20), text: 'Printer & Settings'),
+              ],
+            ),
+          ),
+          bottomNavigationBar: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, -2)),
+              ],
+            ),
+            child: SizedBox(
+              height: 48,
+              child: ElevatedButton.icon(
+                icon: _isPrinting
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Icon(Icons.print, size: 20),
+                label: Text(
+                  _isPrinting ? 'Printing...' : 'PRINT ALL ${widget.items.length} LABELS',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green.shade700,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: _isPrinting ? null : _handlePrint,
+              ),
+            ),
+          ),
+          body: TabBarView(
+            children: [
+              // Tab 1: Previews
+              _buildPreviewsCanvas(isMobile: true),
+              // Tab 2: Settings
+              Container(
+                color: Colors.white,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: _buildSettingsContent(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Desktop wide side-by-side layout
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       appBar: AppBar(
@@ -183,343 +261,13 @@ class _LabelPreviewScreenState extends ConsumerState<LabelPreviewScreen> {
                     ],
                   ),
                   child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Thermal Printer Settings',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.bgDark),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Supports TSC TE244, Zebra, Citizen & thermal roll printers',
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // 1. Label Size Format Preset Selector
-                        const Text(
-                          'LABEL SIZE FORMAT (4 RETAIL PRESETS)',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, letterSpacing: 0.5),
-                        ),
-                        const SizedBox(height: 6),
-                        DropdownButtonFormField<JewelryLabelPreset>(
-                          value: _selectedPreset,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            prefixIcon: Icon(Icons.aspect_ratio, size: 20),
-                          ),
-                          items: JewelryLabelPreset.presets.map((preset) => DropdownMenuItem(
-                            value: preset,
-                            child: Text(
-                              preset.name,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          )).toList(),
-                          onChanged: (val) {
-                            if (val != null) setState(() => _selectedPreset = val);
-                          },
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _selectedPreset.description,
-                          style: const TextStyle(fontSize: 11, color: Colors.grey, fontStyle: FontStyle.italic),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // 2. Code Type Selector: 1D Barcode vs 2D QR Code
-                        const Text(
-                          'CODE ENCODING FORMAT',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, letterSpacing: 0.5),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ChoiceChip(
-                                avatar: Icon(
-                                  Icons.barcode_reader,
-                                  size: 18,
-                                  color: _codeType == LabelCodeType.barcode ? Colors.white : Colors.black87,
-                                ),
-                                label: const Text('1D Barcode'),
-                                selected: _codeType == LabelCodeType.barcode,
-                                selectedColor: AppColors.darkGold,
-                                labelStyle: TextStyle(
-                                  color: _codeType == LabelCodeType.barcode ? Colors.white : Colors.black87,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                                onSelected: (selected) {
-                                  if (selected) setState(() => _codeType = LabelCodeType.barcode);
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ChoiceChip(
-                                avatar: Icon(
-                                  Icons.qr_code_2,
-                                  size: 18,
-                                  color: _codeType == LabelCodeType.qrCode ? Colors.white : Colors.black87,
-                                ),
-                                label: const Text('2D QR Code'),
-                                selected: _codeType == LabelCodeType.qrCode,
-                                selectedColor: Colors.blue.shade700,
-                                labelStyle: TextStyle(
-                                  color: _codeType == LabelCodeType.qrCode ? Colors.white : Colors.black87,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                                onSelected: (selected) {
-                                  if (selected) setState(() => _codeType = LabelCodeType.qrCode);
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-
-                        // 3. Print Mode Selection
-                        DropdownButtonFormField<String>(
-                          initialValue: _printMode,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Print Engine',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                          items: [
-                            if (Platform.isWindows)
-                              const DropdownMenuItem(
-                                value: 'TSPL_USB',
-                                child: Text('Direct TSPL (TSC / Zebra USB)'),
-                              ),
-                            const DropdownMenuItem(
-                              value: 'STANDARD_PDF',
-                              child: Text('Standard System Print (PDF)'),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) setState(() => _printMode = val);
-                          },
-                        ),
-                        const SizedBox(height: 14),
-
-                        // 4. HUID Center Name on Label
-                        TextField(
-                          controller: _centerNameController,
-                          decoration: const InputDecoration(
-                            labelText: 'HUID Center Name (On Label)',
-                            hintText: 'e.g. Shree Ram HUID Center',
-                            prefixIcon: Icon(Icons.verified, color: AppColors.primaryGold, size: 18),
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        const SizedBox(height: 14),
-
-                        if (_printMode == 'TSPL_USB') ...[
-                          TextField(
-                            controller: _printerNameController,
-                            decoration: const InputDecoration(
-                              labelText: 'Printer Name (Windows Spooler)',
-                              hintText: 'e.g. TSC TE244, Zebra ZD220',
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            '* TSPL command sends micro-second vector commands for razor-sharp barcodes & QR codes.',
-                            style: TextStyle(fontSize: 11, color: Colors.grey),
-                          ),
-                        ],
-
-                        const SizedBox(height: 14),
-                        const Divider(),
-                        const SizedBox(height: 10),
-
-                        // Scanning Guarantee Card
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.shade50,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.blue.shade200),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    _codeType == LabelCodeType.qrCode ? Icons.qr_code_2 : Icons.qr_code_scanner,
-                                    size: 18,
-                                    color: Colors.blue.shade800,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    _codeType == LabelCodeType.qrCode
-                                        ? '2D QR Code Scan Guarantee'
-                                        : 'Barcode Scan Payload Guarantee',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.blue.shade900),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _codeType == LabelCodeType.qrCode
-                                    ? 'QR code strictly encodes the 6-character HUID. Any 2D barcode gun or smartphone camera will instantly read strictly the HUID number.'
-                                    : 'Code 128 barcode strictly encodes the 6-character HUID. Any retail scanner gun will output ONLY the HUID number on scan.',
-                                style: const TextStyle(fontSize: 11, height: 1.35),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // Print Summary Card
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.lightGold,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.primaryGold.withValues(alpha: 0.5)),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text('Labels to Print:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                  Text(_codeType.displayName, style: const TextStyle(fontSize: 11, color: Colors.black87)),
-                                ],
-                              ),
-                              Text(
-                                '${widget.items.length} Tags',
-                                style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.darkGold, fontSize: 16),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Big Action Button
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: ElevatedButton.icon(
-                            icon: _isPrinting
-                                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                : const Icon(Icons.print, size: 22),
-                            label: Text(
-                              _isPrinting ? 'Printing...' : 'PRINT ALL ${widget.items.length} LABELS',
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 0.5),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green.shade700,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: _isPrinting ? null : _handlePrint,
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: _buildSettingsContent(),
                   ),
                 ),
 
                 // Right Label Previews Canvas
                 Expanded(
-                  child: Container(
-                    color: const Color(0xFFF1F5F9),
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Text(
-                              'Dumbbell Jewelry Tag Layout Previews',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.bgDark),
-                            ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: Colors.grey.shade300),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    _codeType == LabelCodeType.qrCode ? Icons.qr_code_2 : Icons.barcode_reader,
-                                    size: 15,
-                                    color: AppColors.darkGold,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '${_selectedPreset.name} • ${_codeType.displayName}',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black87),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        Expanded(
-                          child: GridView.builder(
-                            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: _selectedPreset.widthMm >= 70 ? 460 : 410,
-                              mainAxisExtent: _selectedPreset.heightMm >= 13.5 ? 155 : 145,
-                              crossAxisSpacing: 16,
-                              mainAxisSpacing: 16,
-                            ),
-                            itemCount: widget.items.length,
-                            itemBuilder: (context, index) {
-                              final item = widget.items[index];
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        'Item #${item.serialNo}: ${JewelryLabelPreset.cleanOrnamentName(item.productName).toUpperCase()}',
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey),
-                                      ),
-                                      const Spacer(),
-                                      Text(
-                                        '${item.grossWeight.toStringAsFixed(3)} g',
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.darkGold),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  SingleTagWidget(
-                                    item: item,
-                                    centerName: _centerNameController.text.trim(),
-                                    codeType: _codeType,
-                                    widthMm: _selectedPreset.widthMm,
-                                    heightMm: _selectedPreset.heightMm,
-                                    scale: 0.98,
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  child: _buildPreviewsCanvas(isMobile: false),
                 ),
               ],
             ),
@@ -527,6 +275,394 @@ class _LabelPreviewScreenState extends ConsumerState<LabelPreviewScreen> {
 
           // Persistent Footer
           const BrandingFooter(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettingsContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Thermal Printer Settings',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.bgDark),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Supports TSC TE244, Zebra, Citizen & thermal roll printers',
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+        ),
+        const SizedBox(height: 16),
+
+        // 1. Label Size Format Preset Selector
+        const Text(
+          'LABEL SIZE FORMAT (4 RETAIL PRESETS)',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, letterSpacing: 0.5),
+        ),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<JewelryLabelPreset>(
+          value: _selectedPreset,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            prefixIcon: Icon(Icons.aspect_ratio, size: 20),
+          ),
+          items: JewelryLabelPreset.presets.map((preset) => DropdownMenuItem(
+            value: preset,
+            child: Text(
+              preset.name,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              overflow: TextOverflow.ellipsis,
+            ),
+          )).toList(),
+          onChanged: (val) {
+            if (val != null) setState(() => _selectedPreset = val);
+          },
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _selectedPreset.description,
+          style: const TextStyle(fontSize: 11, color: Colors.grey, fontStyle: FontStyle.italic),
+        ),
+        const SizedBox(height: 14),
+
+        // 2. Code Type Selector: 1D Barcode vs 2D QR Code
+        const Text(
+          'CODE ENCODING FORMAT',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, letterSpacing: 0.5),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: ChoiceChip(
+                avatar: Icon(
+                  Icons.barcode_reader,
+                  size: 18,
+                  color: _codeType == LabelCodeType.barcode ? Colors.white : Colors.black87,
+                ),
+                label: const Text('1D Barcode'),
+                selected: _codeType == LabelCodeType.barcode,
+                selectedColor: AppColors.darkGold,
+                labelStyle: TextStyle(
+                  color: _codeType == LabelCodeType.barcode ? Colors.white : Colors.black87,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+                onSelected: (selected) {
+                  if (selected) setState(() => _codeType = LabelCodeType.barcode);
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ChoiceChip(
+                avatar: Icon(
+                  Icons.qr_code_2,
+                  size: 18,
+                  color: _codeType == LabelCodeType.qrCode ? Colors.white : Colors.black87,
+                ),
+                label: const Text('2D QR Code'),
+                selected: _codeType == LabelCodeType.qrCode,
+                selectedColor: AppColors.darkGold,
+                labelStyle: TextStyle(
+                  color: _codeType == LabelCodeType.qrCode ? Colors.white : Colors.black87,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+                onSelected: (selected) {
+                  if (selected) setState(() => _codeType = LabelCodeType.qrCode);
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+
+        // Center Name on Label
+        const Text(
+          'CENTER / BRAND NAME ON LABEL',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, letterSpacing: 0.5),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _centerNameController,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            prefixIcon: Icon(Icons.store, size: 20),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 14),
+
+        // Print Mode (Windows direct TSPL vs Standard Cross-platform PDF)
+        const Text(
+          'PRINT PIPELINE / DRIVER',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, letterSpacing: 0.5),
+        ),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          value: _printMode,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            prefixIcon: Icon(Icons.print, size: 20),
+          ),
+          items: [
+            if (Platform.isWindows)
+              const DropdownMenuItem(
+                value: 'TSPL_USB',
+                child: Text('Direct TSPL USB (Raw Spooler) - Recommended for TSC TE244'),
+              ),
+            const DropdownMenuItem(
+              value: 'STANDARD_PDF',
+              child: Text('Standard System Print (PDF Engine)'),
+            ),
+          ],
+          onChanged: (val) {
+            if (val != null) setState(() => _printMode = val);
+          },
+        ),
+
+        if (_printMode == 'TSPL_USB' && Platform.isWindows) ...[
+          const SizedBox(height: 12),
+          const Text(
+            'WINDOWS PRINTER NAME (SPOOLER)',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, letterSpacing: 0.5),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _printerNameController,
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              prefixIcon: Icon(Icons.settings_ethernet, size: 20),
+              hintText: 'e.g. TSC TE244, Barcode Printer, Zebra',
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 14),
+
+        // Guaranteed Scan Compliance Banner
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.blue.shade50,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.blue.shade200),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    _codeType == LabelCodeType.qrCode ? Icons.qr_code_2 : Icons.qr_code_scanner,
+                    size: 18,
+                    color: Colors.blue.shade800,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _codeType == LabelCodeType.qrCode
+                        ? '2D QR Code Scan Guarantee'
+                        : 'Barcode Scan Payload Guarantee',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.blue.shade900),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _codeType == LabelCodeType.qrCode
+                    ? 'QR code strictly encodes the 6-character HUID. Any 2D barcode gun or smartphone camera will instantly read strictly the HUID number.'
+                    : 'Code 128 barcode strictly encodes the 6-character HUID. Any retail scanner gun will output ONLY the HUID number on scan.',
+                style: const TextStyle(fontSize: 11, height: 1.35),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // Print Summary Card
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.lightGold,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.primaryGold.withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Labels to Print:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  Text(_codeType.displayName, style: const TextStyle(fontSize: 11, color: Colors.black87)),
+                ],
+              ),
+              Text(
+                '${widget.items.length} Tags',
+                style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.darkGold, fontSize: 16),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Action Button
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton.icon(
+            icon: _isPrinting
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                : const Icon(Icons.print, size: 22),
+            label: Text(
+              _isPrinting ? 'Printing...' : 'PRINT ALL ${widget.items.length} LABELS',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.green.shade700,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: _isPrinting ? null : _handlePrint,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPreviewsCanvas({required bool isMobile}) {
+    return Container(
+      color: const Color(0xFFF1F5F9),
+      padding: EdgeInsets.all(isMobile ? 12 : 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                isMobile ? 'Tag Previews' : 'Dumbbell Jewelry Tag Layout Previews',
+                style: TextStyle(fontSize: isMobile ? 14 : 16, fontWeight: FontWeight.w900, color: AppColors.bgDark),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      _codeType == LabelCodeType.qrCode ? Icons.qr_code_2 : Icons.barcode_reader,
+                      size: 14,
+                      color: AppColors.darkGold,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${_selectedPreset.shortLabel} • ${_codeType.displayName}',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: isMobile ? 10 : 16),
+
+          Expanded(
+            child: isMobile
+                ? ListView.separated(
+                    itemCount: widget.items.length,
+                    separatorBuilder: (context, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final item = widget.items[index];
+                      return Card(
+                        elevation: 1,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    '#${item.serialNo}: ${JewelryLabelPreset.cleanOrnamentName(item.productName).toUpperCase()}',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.bgDark),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    '${item.grossWeight.toStringAsFixed(3)} g',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.darkGold),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Center(
+                                child: SingleTagWidget(
+                                  item: item,
+                                  centerName: _centerNameController.text.trim(),
+                                  codeType: _codeType,
+                                  widthMm: _selectedPreset.widthMm,
+                                  heightMm: _selectedPreset.heightMm,
+                                  scale: 0.9,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                : GridView.builder(
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: _selectedPreset.widthMm >= 70 ? 460 : 410,
+                      mainAxisExtent: _selectedPreset.heightMm >= 13.5 ? 155 : 145,
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
+                    ),
+                    itemCount: widget.items.length,
+                    itemBuilder: (context, index) {
+                      final item = widget.items[index];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Item #${item.serialNo}: ${JewelryLabelPreset.cleanOrnamentName(item.productName).toUpperCase()}',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey),
+                              ),
+                              const Spacer(),
+                              Text(
+                                '${item.grossWeight.toStringAsFixed(3)} g',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.darkGold),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          SingleTagWidget(
+                            item: item,
+                            centerName: _centerNameController.text.trim(),
+                            codeType: _codeType,
+                            widthMm: _selectedPreset.widthMm,
+                            heightMm: _selectedPreset.heightMm,
+                            scale: 0.98,
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+          ),
         ],
       ),
     );

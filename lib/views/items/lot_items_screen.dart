@@ -228,64 +228,64 @@ class _LotItemsScreenState extends ConsumerState<LotItemsScreen> {
     final codeType = LabelCodeType.fromString(userSettings?.defaultCodeType);
     final widthMm = userSettings?.labelWidthMm ?? 50.0;
     final heightMm = userSettings?.labelHeightMm ?? 12.0;
+    final isMobile = MediaQuery.of(context).size.width < 750;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Text(
-                  'Lot: ${widget.lot.lotNumber}',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryGold.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: AppColors.primaryGold, width: 0.8),
-                  ),
-                  child: Text(
-                    widget.lot.declaredPurity,
-                    style: const TextStyle(color: AppColors.primaryGold, fontSize: 11, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
             Text(
-              '${widget.lot.customerShop ?? 'Customer'} • Lot Management Station',
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
+              'Lot: ${widget.lot.lotNumber}',
+              style: TextStyle(fontSize: isMobile ? 15 : 16, fontWeight: FontWeight.w900),
+              overflow: TextOverflow.ellipsis,
             ),
+            if (!isMobile)
+              Text(
+                '${widget.lot.customerShop ?? 'Customer'} • Lot Management Station',
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
+                overflow: TextOverflow.ellipsis,
+              ),
           ],
         ),
         actions: [
-          ElevatedButton.icon(
-            icon: const Icon(Icons.receipt_long, size: 16),
-            label: const Text('Generate Bill', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryGold,
-              foregroundColor: AppColors.bgDark,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          if (isMobile)
+            IconButton(
+              icon: const Icon(Icons.receipt_long, color: AppColors.primaryGold),
+              tooltip: 'Generate Bill',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => PartyBillingScreen(initialCustomerId: widget.lot.customerId),
+                  ),
+                );
+              },
+            )
+          else
+            ElevatedButton.icon(
+              icon: const Icon(Icons.receipt_long, size: 16),
+              label: const Text('Generate Bill', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGold,
+                foregroundColor: AppColors.bgDark,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => PartyBillingScreen(initialCustomerId: widget.lot.customerId),
+                  ),
+                );
+              },
             ),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => PartyBillingScreen(initialCustomerId: widget.lot.customerId),
-                ),
-              );
-            },
-          ),
-          const SizedBox(width: 6),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh Items',
             onPressed: () => ref.invalidate(lotItemsFamilyProvider(widget.lot.id)),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       body: Column(
@@ -310,86 +310,162 @@ class _LotItemsScreenState extends ConsumerState<LotItemsScreen> {
                   children: [
                     // Top Overview Metrics Bar
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isMobile ? 12 : 20,
+                        vertical: isMobile ? 8 : 12,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
                       ),
-                      child: Row(
-                        children: [
-                          _buildStatBadge(
-                            icon: Icons.diamond_outlined,
-                            label: 'Total Pieces',
-                            value: '${items.length} Pcs',
-                            color: AppColors.darkGold,
-                          ),
-                          const SizedBox(width: 20),
-                          _buildStatBadge(
-                            icon: Icons.scale_outlined,
-                            label: 'Total Gross Weight',
-                            value: '${totalWt.toStringAsFixed(3)} g',
-                            color: Colors.teal.shade700,
-                          ),
-                          const Spacer(),
-
-                          // Quick Search inside Lot Items
-                          if (items.length > 5) ...[
-                            SizedBox(
-                              width: 220,
-                              height: 36,
-                              child: TextField(
-                                controller: _itemSearchController,
-                                decoration: InputDecoration(
-                                  hintText: 'Filter HUID or item...',
-                                  prefixIcon: const Icon(Icons.search, size: 16),
-                                  isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                  suffixIcon: _searchFilter.isNotEmpty
-                                      ? IconButton(
-                                          icon: const Icon(Icons.clear, size: 14),
-                                          onPressed: () {
-                                            _itemSearchController.clear();
-                                            setState(() => _searchFilter = '');
-                                          },
-                                        )
-                                      : null,
-                                ),
-                                onChanged: (v) => setState(() => _searchFilter = v.trim()),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                          ],
-
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: allPrinted ? Colors.green.shade50 : Colors.blue.shade50,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: allPrinted ? Colors.green.shade300 : Colors.blue.shade300,
-                              ),
-                            ),
-                            child: Row(
+                      child: isMobile
+                          ? Column(
                               children: [
-                                Icon(
-                                  allPrinted ? Icons.check_circle : Icons.print_outlined,
-                                  size: 15,
-                                  color: allPrinted ? Colors.green.shade800 : Colors.blue.shade800,
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    _buildStatBadge(
+                                      icon: Icons.diamond_outlined,
+                                      label: 'Total Pcs',
+                                      value: '${items.length}',
+                                      color: AppColors.darkGold,
+                                    ),
+                                    _buildStatBadge(
+                                      icon: Icons.scale_outlined,
+                                      label: 'Gross Wt',
+                                      value: '${totalWt.toStringAsFixed(3)} g',
+                                      color: Colors.teal.shade700,
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: allPrinted ? Colors.green.shade50 : Colors.blue.shade50,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: allPrinted ? Colors.green.shade300 : Colors.blue.shade300,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            allPrinted ? Icons.check_circle : Icons.print_outlined,
+                                            size: 13,
+                                            color: allPrinted ? Colors.green.shade800 : Colors.blue.shade800,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '$printedCount/${items.length}',
+                                            style: TextStyle(
+                                              color: allPrinted ? Colors.green.shade800 : Colors.blue.shade800,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Printed: $printedCount / ${items.length}',
-                                  style: TextStyle(
-                                    color: allPrinted ? Colors.green.shade800 : Colors.blue.shade800,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
+                                if (items.length > 5) ...[
+                                  const SizedBox(height: 8),
+                                  TextField(
+                                    controller: _itemSearchController,
+                                    decoration: InputDecoration(
+                                      hintText: 'Filter HUID or ornament...',
+                                      prefixIcon: const Icon(Icons.search, size: 16),
+                                      isDense: true,
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      suffixIcon: _searchFilter.isNotEmpty
+                                          ? IconButton(
+                                              icon: const Icon(Icons.clear, size: 14),
+                                              onPressed: () {
+                                                _itemSearchController.clear();
+                                                setState(() => _searchFilter = '');
+                                              },
+                                            )
+                                          : null,
+                                    ),
+                                    onChanged: (v) => setState(() => _searchFilter = v.trim()),
+                                  ),
+                                ],
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                _buildStatBadge(
+                                  icon: Icons.diamond_outlined,
+                                  label: 'Total Pieces',
+                                  value: '${items.length} Pcs',
+                                  color: AppColors.darkGold,
+                                ),
+                                const SizedBox(width: 20),
+                                _buildStatBadge(
+                                  icon: Icons.scale_outlined,
+                                  label: 'Total Gross Weight',
+                                  value: '${totalWt.toStringAsFixed(3)} g',
+                                  color: Colors.teal.shade700,
+                                ),
+                                const Spacer(),
+
+                                // Quick Search inside Lot Items
+                                if (items.length > 5) ...[
+                                  SizedBox(
+                                    width: 220,
+                                    height: 36,
+                                    child: TextField(
+                                      controller: _itemSearchController,
+                                      decoration: InputDecoration(
+                                        hintText: 'Filter HUID or item...',
+                                        prefixIcon: const Icon(Icons.search, size: 16),
+                                        isDense: true,
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                        suffixIcon: _searchFilter.isNotEmpty
+                                            ? IconButton(
+                                                icon: const Icon(Icons.clear, size: 14),
+                                                onPressed: () {
+                                                  _itemSearchController.clear();
+                                                  setState(() => _searchFilter = '');
+                                                },
+                                              )
+                                            : null,
+                                      ),
+                                      onChanged: (v) => setState(() => _searchFilter = v.trim()),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                ],
+
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: allPrinted ? Colors.green.shade50 : Colors.blue.shade50,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: allPrinted ? Colors.green.shade300 : Colors.blue.shade300,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        allPrinted ? Icons.check_circle : Icons.print_outlined,
+                                        size: 15,
+                                        color: allPrinted ? Colors.green.shade800 : Colors.blue.shade800,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Printed: $printedCount / ${items.length}',
+                                        style: TextStyle(
+                                          color: allPrinted ? Colors.green.shade800 : Colors.blue.shade800,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
                     ),
 
                     // Fast Input Strip for Operators
@@ -559,11 +635,176 @@ class _LotItemsScreenState extends ConsumerState<LotItemsScreen> {
                               ),
                             )
                           : ListView.separated(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isMobile ? 12 : 20,
+                                vertical: isMobile ? 10 : 16,
+                              ),
                               itemCount: filteredItems.length,
-                              separatorBuilder: (context, _) => const SizedBox(height: 8),
+                              separatorBuilder: (context, _) => SizedBox(height: isMobile ? 6 : 8),
                               itemBuilder: (context, index) {
                                 final item = filteredItems[index];
+
+                                if (isMobile) {
+                                  return Card(
+                                    elevation: 0.8,
+                                    color: index % 2 == 0 ? Colors.white : const Color(0xFFFAFBFD),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      side: BorderSide(color: Colors.grey.shade200),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          // Top Row: #Serial + Product Name + Edit & Delete
+                                          Row(
+                                            children: [
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.bgDark,
+                                                  borderRadius: BorderRadius.circular(6),
+                                                ),
+                                                child: Text(
+                                                  '#${item.serialNo}',
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 11,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  item.productName.toUpperCase(),
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 13,
+                                                    color: AppColors.bgDark,
+                                                  ),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              InkWell(
+                                                onTap: () => _showEditItemDialog(item),
+                                                child: const Padding(
+                                                  padding: EdgeInsets.all(4),
+                                                  child: Icon(Icons.edit_outlined, color: Colors.blueGrey, size: 18),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              InkWell(
+                                                onTap: () async {
+                                                  final repo = ref.read(lotItemRepoProvider);
+                                                  await repo.deleteItem(item.id);
+                                                  ref.invalidate(lotItemsFamilyProvider(widget.lot.id));
+                                                  ref.invalidate(lotsListProvider);
+                                                },
+                                                child: const Padding(
+                                                  padding: EdgeInsets.all(4),
+                                                  child: Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 8),
+                                          // Bottom Row: Gross Weight + HUID badge + View Tag Pill
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  const Icon(Icons.scale, size: 14, color: Colors.teal),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    '${item.grossWeight.toStringAsFixed(3)} g',
+                                                    style: const TextStyle(
+                                                      fontWeight: FontWeight.w800,
+                                                      fontSize: 13,
+                                                      color: Colors.teal,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              Row(
+                                                children: [
+                                                  const Text('HUID: ', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: item.huidNumber == 'PENDING' ? Colors.red.shade50 : AppColors.lightGold,
+                                                      borderRadius: BorderRadius.circular(4),
+                                                      border: Border.all(
+                                                        color: item.huidNumber == 'PENDING' ? Colors.red.shade300 : AppColors.primaryGold,
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      item.huidNumber,
+                                                      style: TextStyle(
+                                                        fontFamily: 'monospace',
+                                                        fontWeight: FontWeight.w900,
+                                                        fontSize: 12,
+                                                        color: item.huidNumber == 'PENDING' ? Colors.red.shade800 : AppColors.darkGold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              InkWell(
+                                                onTap: () {
+                                                  showDialog(
+                                                    context: context,
+                                                    builder: (ctx) => AlertDialog(
+                                                      title: Text('#${item.serialNo} - ${item.productName}'),
+                                                      content: Center(
+                                                      child: SingleTagWidget(
+                                                          item: item,
+                                                          centerName: centerName,
+                                                          codeType: codeType,
+                                                          widthMm: widthMm,
+                                                          heightMm: heightMm,
+                                                          scale: 1.0,
+                                                        ),
+                                                      ),
+                                                      actions: [
+                                                        TextButton(
+                                                          onPressed: () => Navigator.pop(ctx),
+                                                          child: const Text('Close'),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  );
+                                                },
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.grey.shade100,
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(color: Colors.grey.shade300),
+                                                  ),
+                                                  child: const Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Icon(Icons.remove_red_eye, size: 12, color: AppColors.bgDark),
+                                                      SizedBox(width: 4),
+                                                      Text(
+                                                        'Tag',
+                                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.bgDark),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }
+
                                 return Card(
                                   elevation: 0.8,
                                   color: index % 2 == 0 ? Colors.white : const Color(0xFFFAFBFD),
