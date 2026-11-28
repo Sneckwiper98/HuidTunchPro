@@ -53,6 +53,7 @@ void main() {
 
     expect(find.byType(Scaffold), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('LotItemsScreen renders on mobile without overflow', (
@@ -74,6 +75,7 @@ void main() {
 
     expect(find.byType(Scaffold), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('LabelPreviewScreen renders on mobile without overflow', (
@@ -116,5 +118,6 @@ void main() {
 
     expect(find.byType(Scaffold), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 }

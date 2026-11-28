@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
@@ -16,6 +17,7 @@ import '../billing/generate_invoice_dialog.dart';
 import '../users/user_management_screen.dart';
 import '../developer/developer_dashboard_screen.dart';
 import '../auth/login_screen.dart';
+import '../../services/update_service.dart';
 
 class LotListScreen extends ConsumerStatefulWidget {
   const LotListScreen({super.key});
@@ -28,9 +30,23 @@ class _LotListScreenState extends ConsumerState<LotListScreen> {
   final _searchController = TextEditingController();
   String _selectedFilter = 'ALL'; // 'ALL', 'GOLD', 'SILVER', 'PENDING', 'PRINTED'
   String _searchQuery = '';
+  Timer? _updateCheckTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _updateCheckTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted) {
+          UpdateService.checkAndPromptUpdate(context, isManual: false);
+        }
+      });
+    });
+  }
 
   @override
   void dispose() {
+    _updateCheckTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -215,6 +231,8 @@ class _LotListScreenState extends ConsumerState<LotListScreen> {
                 Navigator.of(context).push(
                   MaterialPageRoute(builder: (context) => const PartyBillingScreen()),
                 );
+              } else if (value == 'update') {
+                UpdateService.checkAndPromptUpdate(context, isManual: true);
               } else if (value == 'logout') {
                 ref.read(authProvider.notifier).logout();
                 Navigator.of(context).pushReplacement(
@@ -279,6 +297,16 @@ class _LotListScreenState extends ConsumerState<LotListScreen> {
                     Icon(Icons.settings, size: 18),
                     SizedBox(width: 8),
                     Text('Center Settings'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'update',
+                child: Row(
+                  children: [
+                    Icon(Icons.system_update_alt, size: 18, color: Colors.green),
+                    SizedBox(width: 8),
+                    Text('Check for Updates'),
                   ],
                 ),
               ),
@@ -832,6 +860,15 @@ class _LotListScreenState extends ConsumerState<LotListScreen> {
                       context: context,
                       builder: (context) => const ISecureAboutDialog(),
                     );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.system_update_alt, color: Colors.green),
+                  title: const Text('Check for Updates'),
+                  subtitle: Text('Current: v${AppBranding.appVersion}', style: const TextStyle(fontSize: 11)),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    UpdateService.checkAndPromptUpdate(context, isManual: true);
                   },
                 ),
                 const Divider(),

@@ -547,11 +547,14 @@ class _LabelPreviewScreenState extends ConsumerState<LabelPreviewScreen> {
         children: [
           Row(
             children: [
-              Text(
-                isMobile ? 'Tag Previews' : 'Dumbbell Jewelry Tag Layout Previews',
-                style: TextStyle(fontSize: isMobile ? 14 : 16, fontWeight: FontWeight.w900, color: AppColors.bgDark),
+              Expanded(
+                child: Text(
+                  isMobile ? 'Tag Previews' : 'Dumbbell Jewelry Tag Layout Previews',
+                  style: TextStyle(fontSize: isMobile ? 14 : 16, fontWeight: FontWeight.w900, color: AppColors.bgDark),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -560,6 +563,7 @@ class _LabelPreviewScreenState extends ConsumerState<LabelPreviewScreen> {
                   border: Border.all(color: Colors.grey.shade300),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       _codeType == LabelCodeType.qrCode ? Icons.qr_code_2 : Icons.barcode_reader,
@@ -568,7 +572,7 @@ class _LabelPreviewScreenState extends ConsumerState<LabelPreviewScreen> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      '${_selectedPreset.shortLabel} • ${_codeType.displayName}',
+                      isMobile ? _selectedPreset.shortLabel : '${_selectedPreset.shortLabel} • ${_codeType.displayName}',
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87),
                     ),
                   ],
@@ -595,11 +599,14 @@ class _LabelPreviewScreenState extends ConsumerState<LabelPreviewScreen> {
                             children: [
                               Row(
                                 children: [
-                                  Text(
-                                    '#${item.serialNo}: ${JewelryLabelPreset.cleanOrnamentName(item.productName).toUpperCase()}',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.bgDark),
+                                  Expanded(
+                                    child: Text(
+                                      '#${item.serialNo}: ${JewelryLabelPreset.cleanOrnamentName(item.productName).toUpperCase()}',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.bgDark),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
-                                  const Spacer(),
+                                  const SizedBox(width: 8),
                                   Text(
                                     '${item.grossWeight.toStringAsFixed(3)} g',
                                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.darkGold),
@@ -608,13 +615,16 @@ class _LabelPreviewScreenState extends ConsumerState<LabelPreviewScreen> {
                               ),
                               const SizedBox(height: 8),
                               Center(
-                                child: SingleTagWidget(
-                                  item: item,
-                                  centerName: _centerNameController.text.trim(),
-                                  codeType: _codeType,
-                                  widthMm: _selectedPreset.widthMm,
-                                  heightMm: _selectedPreset.heightMm,
-                                  scale: 0.9,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: SingleTagWidget(
+                                    item: item,
+                                    centerName: _centerNameController.text.trim(),
+                                    codeType: _codeType,
+                                    widthMm: _selectedPreset.widthMm,
+                                    heightMm: _selectedPreset.heightMm,
+                                    scale: 0.9,
+                                  ),
                                 ),
                               ),
                             ],

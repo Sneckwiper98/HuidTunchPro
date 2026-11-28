@@ -47,7 +47,8 @@ class AppBranding {
   static const String ownerServices = 'WEBSITES • WEB APPS • SOFTWARE • MOBILE APPS';
   static const String contactNumber = '+91 9326770568';
   static const String email = 'isecuredeveloper@gmail.com';
-  static const String version = 'v1.2.0 Pro Edition';
+  static const String appVersion = '1.0.4';
+  static const String version = 'v1.0.4 Pro Edition';
   static const String appLogoPath = 'assets/images/huid_logo.png';
   static const String developerLogoPath = 'assets/images/isecure_logo.png';
 }
